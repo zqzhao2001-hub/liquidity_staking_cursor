@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流动性与流动性奖励 - 全案技术讲解</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0e17;--card:#111827;--border:#1e293b;--accent:#3b82f6;
+  --accent2:#8b5cf6;--accent3:#06b6d4;--accent4:#10b981;--accent5:#f59e0b;
+  --text:#e2e8f0;--text2:#94a3b8;--danger:#ef4444;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;line-height:1.7;overflow-x:hidden}
+.container{max-width:1100px;margin:0 auto;padding:20px}
+
+/* Nav */
+.nav{position:sticky;top:0;z-index:100;background:rgba(10,14,23,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:12px 0}
+.nav-inner{max-width:1100px;margin:0 auto;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.nav-btn{background:transparent;border:1px solid var(--border);color:var(--text2);padding:6px 14px;border-radius:20px;cursor:pointer;font-size:13px;transition:.3s}
+.nav-btn:hover,.nav-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* Hero */
+.hero{text-align:center;padding:60px 20px 40px}
+.hero h1{font-size:clamp(28px,5vw,42px);background:linear-gradient(135deg,var(--accent),var(--accent2),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px}
+.hero p{color:var(--text2);font-size:16px;max-width:600px;margin:0 auto}
+
+/* Section */
+.section{margin:40px 0;scroll-margin-top:70px}
+.section-title{font-size:22px;margin-bottom:20px;padding-left:14px;border-left:3px solid var(--accent);display:flex;align-items:center;gap:10px}
+.badge{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--accent);color:#fff}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:16px;transition:.3s}
+.card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 30px rgba(59,130,246,.08)}
+
+/* Flow Diagram */
+.flow{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;padding:20px 0;overflow-x:auto}
+.flow-node{background:var(--card);border:2px solid var(--border);border-radius:12px;padding:14px 20px;text-align:center;min-width:120px;cursor:pointer;transition:.3s;position:relative}
+.flow-node:hover,.flow-node.active{border-color:var(--accent);background:rgba(59,130,246,.08);transform:scale(1.05)}
+.flow-node .icon{font-size:28px;margin-bottom:6px}
+.flow-node .label{font-size:13px;font-weight:600}
+.flow-node .sub{font-size:11px;color:var(--text2)}
+.flow-arrow{color:var(--accent);font-size:24px;padding:0 6px;flex-shrink:0;animation:arrowPulse 1.5s infinite}
+@keyframes arrowPulse{0%,100%{opacity:.4}50%{opacity:1}}
+
+/* Detail Panel */
+.detail-panel{background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.2);border-radius:12px;padding:20px;margin-top:16px;display:none;animation:fadeIn .3s}
+.detail-panel.show{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Method Grid */
+.method-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.method-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;cursor:pointer;transition:.3s;position:relative;overflow:hidden}
+.method-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0}
+.method-card:nth-child(1)::before{background:var(--accent)}
+.method-card:nth-child(2)::before{background:var(--accent2)}
+.method-card:nth-child(3)::before{background:var(--accent3)}
+.method-card:nth-child(4)::before{background:var(--accent4)}
+.method-card:nth-child(5)::before{background:var(--accent5)}
+.method-card:hover{transform:translateY(-3px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.method-card.expanded{grid-column:1/-1;border-color:var(--accent)}
+.method-card .m-icon{font-size:32px;margin-bottom:10px}
+.method-card .m-title{font-size:17px;font-weight:700;margin-bottom:6px}
+.method-card .m-desc{font-size:13px;color:var(--text2);margin-bottom:10px}
+.method-card .m-detail{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-size:13px;line-height:1.8}
+.method-card.expanded .m-detail{display:block;animation:fadeIn .3s}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;margin:2px}
+.tag-green{background:rgba(16,185,129,.15);color:var(--accent4)}
+.tag-red{background:rgba(239,68,68,.15);color:var(--danger)}
+.tag-blue{background:rgba(59,130,246,.15);color:var(--accent)}
+.tag-yellow{background:rgba(245,158,11,.15);color:var(--accent5)}
+
+/* Comparison Table */
+.comp-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}
+.comp-table th{background:rgba(59,130,246,.1);padding:10px 12px;text-align:left;border-bottom:2px solid var(--border);font-size:12px;color:var(--accent)}
+.comp-table td{padding:10px 12px;border-bottom:1px solid var(--border)}
+.comp-table tr:hover td{background:rgba(59,130,246,.03)}
+.bar{height:6px;border-radius:3px;background:var(--border)}
+.bar-fill{height:100%;border-radius:3px;transition:width .8s ease}
+
+/* Simulator */
+.sim-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-top:16px}
+.sim-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;align-items:end}
+.sim-group{flex:1;min-width:180px}
+.sim-group label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px}
+.sim-group input,.sim-group select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:8px;font-size:14px}
+.sim-group input:focus,.sim-group select:focus{outline:none;border-color:var(--accent)}
+.sim-btn{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:12px 28px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;transition:.3s}
+.sim-btn:hover{transform:scale(1.03);box-shadow:0 4px 20px rgba(59,130,246,.3)}
+.sim-result{background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.15);border-radius:10px;padding:20px;margin-top:16px;display:none}
+.sim-result.show{display:block;animation:fadeIn .4s}
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.result-item{text-align:center;padding:12px;background:var(--card);border-radius:8px}
+.result-item .val{font-size:22px;font-weight:700;color:var(--accent)}
+.result-item .lbl{font-size:11px;color:var(--text2);margin-top:4px}
+
+/* Pool Viz */
+.pool-viz{display:flex;justify-content:center;align-items:end;gap:4px;height:180px;padding:20px 0}
+.pool-bar{width:40px;border-radius:6px 6px 0 0;transition:height .5s ease,background .3s;cursor:pointer;position:relative}
+.pool-bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);padding:4px 8px;border-radius:6px;font-size:11px;white-space:nowrap;z-index:10}
+
+/* Timeline */
+.timeline{position:relative;padding:20px 0 20px 30px}
+.timeline::before{content:'';position:absolute;left:14px;top:0;bottom:0;width:2px;background:var(--border)}
+.tl-item{position:relative;margin-bottom:24px;padding-left:24px}
+.tl-item::before{content:'';position:absolute;left:-22px;top:6px;width:12px;height:12px;border-radius:50%;border:2px solid var(--accent);background:var(--bg)}
+.tl-item.done::before{background:var(--accent)}
+.tl-item .tl-title{font-weight:600;font-size:14px}
+.tl-item .tl-desc{font-size:13px;color:var(--text2)}
+
+/* Animate */
+.anim-in{opacity:0;transform:translateY(20px);transition:.6s}
+.anim-in.visible{opacity:1;transform:translateY(0)}
+
+/* Scroll progress */
+.progress-bar{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3));z-index:200;transition:width .1s}
+
+/* Responsive */
+@media(max-width:640px){
+  .flow{flex-direction:column}.flow-arrow{transform:rotate(90deg)}
+  .method-grid{grid-template-columns:1fr}
+  .nav-inner{justify-content:center}
+}
+
+/* Click hint */
+.click-hint{font-size:11px;color:var(--text2);text-align:center;margin-top:8px;opacity:.6}
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <span style="font-weight:700;margin-right:8px;color:var(--accent)">LIQUIDITY</span>
+    <button class="nav-btn active" onclick="scrollTo_('hero')">概览</button>
+    <button class="nav-btn" onclick="scrollTo_('s1')">什么是流动性</button>
+    <button class="nav-btn" onclick="scrollTo_('s2')">流动性池原理</button>
+    <button class="nav-btn" onclick="scrollTo_('s3')">奖励方法</button>
+    <button class="nav-btn" onclick="scrollTo_('s4')">方法对比</button>
+    <button class="nav-btn" onclick="scrollTo_('s5')">收益模拟器</button>
+    <button class="nav-btn" onclick="scrollTo_('s6')">风险与总结</button>
+  </div>
+</nav>
+
+<div class="hero" id="hero">
+  <h1>流动性与流动性奖励全案讲解</h1>
+  <p>从基础概念到技术实现，全透明拆解 DeFi 流动性机制与五大奖励方法</p>
+</div>
+
+<div class="container">
+
+<!-- S1: 什么是流动性 -->
+<div class="section anim-in" id="s1">
+  <h2 class="section-title">什么是流动性 <span class="badge">基础</span></h2>
+  
+  <div class="card">
+    <p style="font-size:15px;margin-bottom:16px"><strong>流动性（Liquidity）</strong>指的是一种资产在不显著影响其价格的情况下，能够被快速买入或卖出的能力。</p>
+    
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:20px 0">
+      <div style="background:rgba(59,130,246,.06);padding:16px;border-radius:10px;border-left:3px solid var(--accent)">
+        <div style="font-weight:700;margin-bottom:6px">高流动性</div>
+        <div style="font-size:13px;color:var(--text2)">大量买卖盘 / 滑点小 / 成交快<br>例：BTC、ETH 在主流交易所</div>
+      </div>
+      <div style="background:rgba(239,68,68,.06);padding:16px;border-radius:10px;border-left:3px solid var(--danger)">
+        <div style="font-weight:700;margin-bottom:6px">低流动性</div>
+        <div style="font-size:13px;color:var(--text2)">买卖盘薄 / 滑点大 / 难以成交<br>例：小市值代币、NFT</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flow: 流动性的三层 -->
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:12px">流动性的三个层次</div>
+    <div class="flow" id="flow1">
+      <div class="flow-node" data-detail="d1a" onclick="toggleFlowDetail(this)">
+        <div class="icon">&#9878;</div>
+        <div class="label">资产流动性</div>
+        <div class="sub">单一资产买卖难度</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node" data-detail="d1b" onclick="toggleFlowDetail(this)">
+        <div class="icon">&#9881;</div>
+        <div class="label">市场流动性</div>
+        <div class="sub">交易所订单深度</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node" data-detail="d1c" onclick="toggleFlowDetail(this)">
+        <div class="icon">&#9733;</div>
+        <div class="label">协议流动性</div>
+        <div class="sub">DeFi 智能合约锁仓</div>
+      </div>
+    </div>
+    <p class="click-hint">[点击节点查看详情]</p>
+    <div class="detail-panel" id="d1a"><strong>资产流动性：</strong>衡量单个资产本身的流通难度。法币（如美元）流动性极高；房产、艺术品流动性极低。在加密领域，代币的流动性取决于其上架的交易所数量、做市商活跃度和持有者分布。</div>
+    <div class="detail-panel" id="d1b"><strong>市场流动性：</strong>指特定交易市场的买卖盘深度。在传统金融中由做市商维护；在 DeFi 中由 AMM（自动做市商）和流动性池替代。衡量指标包括：买卖价差（Spread）、订单簿深度、交易量。</div>
+    <div class="detail-panel" id="d1c"><strong>协议流动性：</strong>DeFi 协议中被锁定在智能合约中的资产总量（TVL）。这些资产为去中心化交易、借贷、衍生品等提供基础流动性。协议通过各种激励机制吸引用户提供流动性。</div>
+  </div>
+</div>
+
+<!-- S2: 流动性池原理 -->
+<div class="section anim-in" id="s2">
+  <h2 class="section-title">流动性池运作原理 <span class="badge">核心机制</span></h2>
+  
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:12px">AMM 自动做市商模型 (x * y = k)</div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">传统交易所依赖订单簿撮合买卖双方，而 DeFi 使用数学公式自动定价。最经典的恒定乘积公式：两种代币的数量乘积始终保持不变。</p>
+    
+    <div class="flow">
+      <div class="flow-node" onclick="toggleFlowDetail(this)" data-detail="d2a">
+        <div class="icon">&#128100;</div>
+        <div class="label">LP 存入资产</div>
+        <div class="sub">ETH + USDC</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node" style="border-color:var(--accent2)" onclick="toggleFlowDetail(this)" data-detail="d2b">
+        <div class="icon">&#127754;</div>
+        <div class="label">流动性池</div>
+        <div class="sub">x * y = k</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node" onclick="toggleFlowDetail(this)" data-detail="d2c">
+        <div class="icon">&#128176;</div>
+        <div class="label">交易者兑换</div>
+        <div class="sub">自动定价+手续费</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div class="flow-node" onclick="toggleFlowDetail(this)" data-detail="d2d">
+        <div class="icon">&#127873;</div>
+        <div class="label">LP 获得收益</div>
+        <div class="sub">手续费分成</div>
+      </div>
+    </div>
+    <p class="click-hint">[点击节点查看技术细节]</p>
+    <div class="detail-panel" id="d2a"><strong>LP（Liquidity Provider）存入资产：</strong>用户按当前价格比例存入两种代币（如 1 ETH + 2000 USDC），获得 LP Token 作为存款凭证。LP Token 代表你在池中的份额比例，可随时用于赎回。<br><br><code>shares = deposit_amount / total_pool_value * total_shares</code></div>
+    <div class="detail-panel" id="d2b"><strong>恒定乘积公式 x * y = k：</strong>池中 Token A 数量 (x) 乘以 Token B 数量 (y) = 常数 (k)。当有人买入 A，A 减少 -> 价格上升；卖出 A，A 增多 -> 价格下降。<br><br><strong>价格公式：</strong>Price_A = y / x<br><strong>滑点：</strong>交易量越大相对于池子越大，滑点越高。这是 AMM 的核心权衡。<br><br>变体模型：Curve 的 StableSwap（适合稳定币）、Uniswap V3 的集中流动性。</div>
+    <div class="detail-panel" id="d2c"><strong>交易者兑换：</strong>交易者向池中注入一种代币，取走另一种。智能合约自动根据公式计算兑换比例。每笔交易收取 0.3%（Uniswap）手续费，全部分配给 LP。<br><br><code>amount_out = (y * amount_in * 0.997) / (x + amount_in * 0.997)</code></div>
+    <div class="detail-panel" id="d2d"><strong>LP 收益来源：</strong>1. 交易手续费（按份额比例分配）2. 协议代币奖励（流动性挖矿）3. 可能面临无常损失（Impermanent Loss）<br><br>实际年化收益 = 手续费收益 + 挖矿奖励 - 无常损失</div>
+  </div>
+
+  <!-- Interactive Pool Viz -->
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:6px">交互演示：模拟交易对池子的影响</div>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:12px">拖动滑块模拟买入/卖出 ETH，观察池中资产比例和价格变化</p>
+    <div style="text-align:center;margin:12px 0">
+      <label style="font-size:13px">卖出 USDC 买入 ETH <input type="range" id="tradeSlider" min="-500" max="500" value="0" style="width:260px;vertical-align:middle" oninput="updatePool()"> 卖出 ETH 买入 USDC</label>
+    </div>
+    <div style="display:flex;justify-content:center;gap:40px;margin:16px 0">
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--text2)">池中 ETH</div>
+        <div id="poolETH" style="font-size:24px;font-weight:700;color:var(--accent)">10.00</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--text2)">池中 USDC</div>
+        <div id="poolUSDC" style="font-size:24px;font-weight:700;color:var(--accent4)">20000</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--text2)">ETH 价格</div>
+        <div id="poolPrice" style="font-size:24px;font-weight:700;color:var(--accent5)">$2000</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--text2)">k (常数)</div>
+        <div id="poolK" style="font-size:24px;font-weight:700;color:var(--text2)">200000</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center;align-items:end;gap:20px;height:100px;margin-top:10px">
+      <div style="text-align:center">
+        <div id="barETH" style="width:80px;background:var(--accent);border-radius:6px 6px 0 0;transition:.3s;height:50px"></div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">ETH</div>
+      </div>
+      <div style="text-align:center">
+        <div id="barUSDC" style="width:80px;background:var(--accent4);border-radius:6px 6px 0 0;transition:.3s;height:50px"></div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">USDC</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S3: 奖励方法 -->
+<div class="section anim-in" id="s3">
+  <h2 class="section-title">流动性奖励的五大方法 <span class="badge">核心内容</span></h2>
+  <p style="color:var(--text2);font-size:13px;margin-bottom:16px">[点击卡片展开技术详情和流程图]</p>
+  
+  <div class="method-grid" id="methodGrid">
+    
+    <!-- Method 1: LP Mining -->
+    <div class="method-card" onclick="toggleMethod(this,0)">
+      <div class="m-icon">&#9935;</div>
+      <div class="m-title">流动性挖矿 (Liquidity Mining)</div>
+      <div class="m-desc">向 LP 分发协议治理代币作为额外奖励，最经典的激励方式</div>
+      <span class="tag tag-green">高收益</span>
+      <span class="tag tag-red">代币通胀</span>
+      <span class="tag tag-blue">Uniswap / SushiSwap</span>
+      <div class="m-detail">
+        <div style="font-weight:600;margin-bottom:8px">技术原理</div>
+        <p>协议部署 MasterChef（或类似）合约，按区块向质押 LP Token 的用户分发治理代币。</p>
+        <div class="flow" style="padding:16px 0">
+          <div class="flow-node"><div class="label">存入代币对</div><div class="sub">Token A + B</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">获得 LP Token</div><div class="sub">凭证代币</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">质押 LP Token</div><div class="sub">到 Farm 合约</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">领取奖励</div><div class="sub">治理代币</div></div>
+        </div>
+        <div style="font-weight:600;margin:8px 0">核心代码逻辑</div>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;color:var(--accent3)">
+// 每个用户的待领取奖励计算
+pending = user.amount * pool.accRewardPerShare - user.rewardDebt
+
+// 每次有新区块时更新池子
+pool.accRewardPerShare += rewardPerBlock * (block - lastBlock) / totalStaked</pre>
+        <div style="margin-top:10px">
+          <span class="tag tag-green">优势：启动冷启动流动性</span>
+          <span class="tag tag-red">风险：挖提卖导致代币贬值</span>
+          <span class="tag tag-yellow">典型APY：50%-500%（递减）</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Method 2: Staking -->
+    <div class="method-card" onclick="toggleMethod(this,1)">
+      <div class="m-icon">&#128274;</div>
+      <div class="m-title">质押奖励 (Staking Rewards)</div>
+      <div class="m-desc">锁定单一代币获取收益，来源于协议收入分配或通胀增发</div>
+      <span class="tag tag-green">风险较低</span>
+      <span class="tag tag-blue">单币质押</span>
+      <span class="tag tag-blue">Aave / Lido</span>
+      <div class="m-detail">
+        <div style="font-weight:600;margin-bottom:8px">技术原理</div>
+        <p>用户将代币锁定在质押合约中，获得协议收入分成或新增发代币。与 LP 挖矿不同，质押通常只需要单一代币，无无常损失风险。</p>
+        <div style="font-weight:600;margin:12px 0 8px">两种质押模型</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div style="background:var(--bg);padding:12px;border-radius:8px">
+            <div style="font-weight:600;font-size:13px;color:var(--accent)">Rebase 模型</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:4px">质押后获得 sToken（如 stETH），其数量/价值随时间自动增长。无需手动领取。</div>
+          </div>
+          <div style="background:var(--bg);padding:12px;border-radius:8px">
+            <div style="font-weight:600;font-size:13px;color:var(--accent2)">分红模型</div>
+            <div style="font-size:12px;color:var(--text2);margin-top:4px">协议收入（如交易手续费）按比例分配给质押者。需手动 Claim。如 xSUSHI。</div>
+          </div>
+        </div>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;color:var(--accent3);margin-top:12px">
+// Rebase 模型：存入 Token 获得 sToken
+sTokenAmount = depositAmount * totalSToken / totalPooledToken
+
+// 分红模型：收益累积
+rewardPerToken += newRevenue / totalStaked
+earned = balance * (rewardPerToken - userPaid)</pre>
+        <div style="margin-top:10px">
+          <span class="tag tag-green">优势：无无常损失</span>
+          <span class="tag tag-green">优势：操作简单</span>
+          <span class="tag tag-yellow">风险：锁仓期流动性受限</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Method 3: LBP -->
+    <div class="method-card" onclick="toggleMethod(this,2)">
+      <div class="m-icon">&#128200;</div>
+      <div class="m-title">流动性引导池 (LBP)</div>
+      <div class="m-desc">动态调整权重的代币发行机制，实现公平价格发现</div>
+      <span class="tag tag-blue">公平启动</span>
+      <span class="tag tag-yellow">价格发现</span>
+      <span class="tag tag-blue">Balancer</span>
+      <div class="m-detail">
+        <div style="font-weight:600;margin-bottom:8px">技术原理</div>
+        <p>LBP 基于 Balancer 的加权池，允许项目方设置随时间变化的代币权重。初始时项目代币权重高（如 96:4），逐渐降低（如 50:50），制造持续卖压防止抢跑。</p>
+        <div class="flow" style="padding:16px 0">
+          <div class="flow-node"><div class="label">开始 96:4</div><div class="sub">项目代币权重高</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">权重渐变</div><div class="sub">价格自然下降</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">买入介入</div><div class="sub">用户认为价格合理时买入</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">结束 50:50</div><div class="sub">价格发现完成</div></div>
+        </div>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;color:var(--accent3)">
+// 加权公式 (Balancer)
+price = (balanceIn / weightIn) / (balanceOut / weightOut)
+
+// 权重随时间线性变化
+currentWeight = startWeight + (endWeight - startWeight) * elapsed / duration</pre>
+        <div style="margin-top:10px">
+          <span class="tag tag-green">优势：防止机器人抢跑</span>
+          <span class="tag tag-green">优势：公平价格发现</span>
+          <span class="tag tag-red">风险：FOMO 买入可能高价接盘</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Method 4: veToken -->
+    <div class="method-card" onclick="toggleMethod(this,3)">
+      <div class="m-icon">&#128736;</div>
+      <div class="m-title">veToken 投票锁仓</div>
+      <div class="m-desc">锁仓时间越长，投票权和奖励越多，深度绑定长期持有者</div>
+      <span class="tag tag-green">深度绑定</span>
+      <span class="tag tag-blue">治理权力</span>
+      <span class="tag tag-blue">Curve / Velodrome</span>
+      <div class="m-detail">
+        <div style="font-weight:600;margin-bottom:8px">技术原理</div>
+        <p>ve = vote-escrowed（投票托管）。用户锁定代币获得 veToken，锁仓时间越长权重越高。veToken 不可转让，随时间线性衰减。</p>
+        <div style="font-weight:600;margin:12px 0 8px">锁仓时间与权重关系</div>
+        <div style="display:flex;align-items:end;gap:8px;height:80px;margin:12px 0">
+          <div style="text-align:center"><div style="width:50px;height:20px;background:var(--accent);border-radius:4px 4px 0 0"></div><div style="font-size:10px;color:var(--text2)">1周</div></div>
+          <div style="text-align:center"><div style="width:50px;height:35px;background:var(--accent);border-radius:4px 4px 0 0"></div><div style="font-size:10px;color:var(--text2)">3月</div></div>
+          <div style="text-align:center"><div style="width:50px;height:50px;background:var(--accent);border-radius:4px 4px 0 0"></div><div style="font-size:10px;color:var(--text2)">1年</div></div>
+          <div style="text-align:center"><div style="width:50px;height:80px;background:linear-gradient(var(--accent),var(--accent2));border-radius:4px 4px 0 0"></div><div style="font-size:10px;color:var(--text2)">4年(MAX)</div></div>
+        </div>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;color:var(--accent3)">
+// veToken 权重计算
+veBalance = lockedAmount * timeRemaining / MAX_LOCK_TIME
+
+// Curve 的 Gauge 奖励加速
+boost = min(userVe / totalVe * 2.5, 2.5)  // 最高 2.5x 加速</pre>
+        <div style="margin-top:10px">
+          <span class="tag tag-green">优势：减少抛压，深度绑定</span>
+          <span class="tag tag-green">优势：治理权 + 收益加成</span>
+          <span class="tag tag-red">风险：锁仓期间完全丧失流动性</span>
+          <span class="tag tag-yellow">衍生：贿选市场（Convex/Votium）</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Method 5: POL -->
+    <div class="method-card" onclick="toggleMethod(this,4)">
+      <div class="m-icon">&#127970;</div>
+      <div class="m-title">协议自有流动性 (POL)</div>
+      <div class="m-desc">协议直接拥有流动性而非租赁，解决"雇佣资本"问题</div>
+      <span class="tag tag-green">可持续</span>
+      <span class="tag tag-blue">Bond 机制</span>
+      <span class="tag tag-blue">Olympus / Tokemak</span>
+      <div class="m-detail">
+        <div style="font-weight:600;margin-bottom:8px">技术原理</div>
+        <p>传统流动性挖矿本质是"租赁"流动性 -- 奖励停止，资金撤离。POL 模型让协议通过 Bond（债券）机制以折扣价购买 LP Token，永久拥有流动性。</p>
+        <div class="flow" style="padding:16px 0">
+          <div class="flow-node"><div class="label">用户提供 LP</div><div class="sub">或其他资产</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">协议发行 Bond</div><div class="sub">折扣卖出代币</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">归属期释放</div><div class="sub">5-7天线性解锁</div></div>
+          <div class="flow-arrow">&#10132;</div>
+          <div class="flow-node"><div class="label">协议拥有 LP</div><div class="sub">永久流动性</div></div>
+        </div>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;color:var(--accent3)">
+// Bond 定价 (Olympus 模型)
+bondPrice = marketPrice * (1 - discount)
+discount = f(debtRatio)  // 债务越高折扣越低
+
+// 归属期释放
+claimable = totalVested * (block.timestamp - vestStart) / vestDuration</pre>
+        <div style="margin-top:10px">
+          <span class="tag tag-green">优势：永久流动性，无雇佣资本问题</span>
+          <span class="tag tag-green">优势：协议赚取交易手续费</span>
+          <span class="tag tag-red">风险：Bond 折扣导致代币稀释</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S4: 方法对比 -->
+<div class="section anim-in" id="s4">
+  <h2 class="section-title">五大方法对比 <span class="badge">决策参考</span></h2>
+  
+  <div class="card" style="overflow-x:auto">
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>维度</th>
+          <th>流动性挖矿</th>
+          <th>质押奖励</th>
+          <th>LBP</th>
+          <th>veToken</th>
+          <th>POL</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>收益来源</strong></td>
+          <td>代币增发</td>
+          <td>协议收入/增发</td>
+          <td>代币销售</td>
+          <td>手续费+增发</td>
+          <td>Bond折扣</td>
+        </tr>
+        <tr>
+          <td><strong>用户操作</strong></td>
+          <td>提供LP+质押</td>
+          <td>单币锁仓</td>
+          <td>择时买入</td>
+          <td>锁仓投票</td>
+          <td>购买Bond</td>
+        </tr>
+        <tr>
+          <td><strong>无常损失</strong></td>
+          <td style="color:var(--danger)">有</td>
+          <td style="color:var(--accent4)">无</td>
+          <td style="color:var(--accent5)">间接</td>
+          <td style="color:var(--accent4)">无</td>
+          <td style="color:var(--accent5)">转移给协议</td>
+        </tr>
+        <tr>
+          <td><strong>可持续性</strong></td>
+          <td>
+            <div class="bar" style="width:100px"><div class="bar-fill" style="width:30%;background:var(--danger)"></div></div>
+          </td>
+          <td>
+            <div class="bar" style="width:100px"><div class="bar-fill" style="width:65%;background:var(--accent5)"></div></div>
+          </td>
+          <td>
+            <div class="bar" style="width:100px"><div class="bar-fill" style="width:50%;background:var(--accent5)"></div></div>
+          </td>
+          <td>
+            <div class="bar" style="width:100px"><div class="bar-fill" style="width:80%;background:var(--accent4)"></div></div>
+          </td>
+          <td>
+            <div class="bar" style="width:100px"><div class="bar-fill" style="width:90%;background:var(--accent4)"></div></div>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>典型APY</strong></td>
+          <td>50-500%</td>
+          <td>3-20%</td>
+          <td>--</td>
+          <td>5-40%</td>
+          <td>5-15%折扣</td>
+        </tr>
+        <tr>
+          <td><strong>复杂度</strong></td>
+          <td><span class="tag tag-yellow">中</span></td>
+          <td><span class="tag tag-green">低</span></td>
+          <td><span class="tag tag-yellow">中</span></td>
+          <td><span class="tag tag-red">高</span></td>
+          <td><span class="tag tag-red">高</span></td>
+        </tr>
+        <tr>
+          <td><strong>代表项目</strong></td>
+          <td>Uniswap, Sushi</td>
+          <td>Aave, Lido</td>
+          <td>Balancer, Copper</td>
+          <td>Curve, Velo</td>
+          <td>Olympus, Bond</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- S5: 收益模拟器 -->
+<div class="section anim-in" id="s5">
+  <h2 class="section-title">收益模拟器 <span class="badge">交互工具</span></h2>
+  
+  <div class="sim-box">
+    <div style="font-weight:600;margin-bottom:12px">模拟不同策略下的预期收益</div>
+    <div class="sim-row">
+      <div class="sim-group">
+        <label>投入金额 (USD)</label>
+        <input type="number" id="simAmount" value="10000" min="100">
+      </div>
+      <div class="sim-group">
+        <label>选择策略</label>
+        <select id="simStrategy">
+          <option value="lp">流动性挖矿 (LP Mining)</option>
+          <option value="stake">质押奖励 (Staking)</option>
+          <option value="ve">veToken 锁仓</option>
+          <option value="bond">Bond (POL)</option>
+        </select>
+      </div>
+      <div class="sim-group">
+        <label>持有时间 (天)</label>
+        <input type="number" id="simDays" value="365" min="1" max="1460">
+      </div>
+      <div class="sim-group">
+        <label>预估 APY (%)</label>
+        <input type="number" id="simAPY" value="50" min="0" max="1000">
+      </div>
+    </div>
+    <div style="text-align:center">
+      <button class="sim-btn" onclick="simulate()">计算收益</button>
+    </div>
+    <div class="sim-result" id="simResult">
+      <div style="font-weight:600;margin-bottom:8px">模拟结果</div>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="val" id="resTotal">--</div>
+          <div class="lbl">总资产 (USD)</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="resProfit">--</div>
+          <div class="lbl">纯收益 (USD)</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="resDaily">--</div>
+          <div class="lbl">日均收益 (USD)</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="resIL">--</div>
+          <div class="lbl">预估无常损失</div>
+        </div>
+      </div>
+      <div id="resNote" style="margin-top:12px;font-size:12px;color:var(--text2);padding:10px;background:var(--bg);border-radius:8px"></div>
+      <!-- Chart -->
+      <div style="margin-top:16px">
+        <canvas id="chartCanvas" width="600" height="200" style="width:100%;max-height:200px"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S6: 风险与总结 -->
+<div class="section anim-in" id="s6">
+  <h2 class="section-title">风险地图与总结 <span class="badge">重要</span></h2>
+  
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:16px">流动性提供的核心风险</div>
+    <div class="timeline">
+      <div class="tl-item done">
+        <div class="tl-title" style="color:var(--danger)">无常损失 (Impermanent Loss)</div>
+        <div class="tl-desc">当池中两种代币价格比率发生变化时，LP 的资产价值低于简单持有的价值。价格偏离越大，损失越大。50% 的价格变动导致约 5.7% 的无常损失。</div>
+      </div>
+      <div class="tl-item done">
+        <div class="tl-title" style="color:var(--danger)">智能合约风险</div>
+        <div class="tl-desc">代码漏洞可能导致资金被盗。闪电贷攻击、重入攻击、价格预言机操纵是常见攻击向量。应选择经过多次审计的协议。</div>
+      </div>
+      <div class="tl-item done">
+        <div class="tl-title" style="color:var(--accent5)">代币贬值风险</div>
+        <div class="tl-desc">流动性挖矿奖励的代币可能因持续增发和抛压而大幅贬值，导致实际收益远低于名义 APY。</div>
+      </div>
+      <div class="tl-item done">
+        <div class="tl-title" style="color:var(--accent5)">监管风险</div>
+        <div class="tl-desc">DeFi 协议面临不确定的监管环境。部分司法管辖区可能将流动性提供视为证券相关活动。</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-title" style="color:var(--accent3)">系统性风险</div>
+        <div class="tl-desc">DeFi 协议之间高度关联（可组合性）。一个协议的崩溃可能引发连锁反应（如 UST/LUNA 事件）。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:12px">决策流程图：如何选择流动性策略</div>
+    <div class="flow" style="flex-wrap:wrap;gap:8px">
+      <div class="flow-node" style="border-color:var(--accent4)">
+        <div class="label">你的目标？</div>
+      </div>
+      <div class="flow-arrow">&#10132;</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="flow-node" style="border-color:var(--accent)" onclick="highlightChoice(this,'高收益短期')">
+          <div class="label">高收益（短期）</div>
+          <div class="sub">--> 流动性挖矿</div>
+        </div>
+        <div class="flow-node" style="border-color:var(--accent2)" onclick="highlightChoice(this,'稳健收益')">
+          <div class="label">稳健收益</div>
+          <div class="sub">--> 质押奖励</div>
+        </div>
+        <div class="flow-node" style="border-color:var(--accent3)" onclick="highlightChoice(this,'长期治理')">
+          <div class="label">长期治理参与</div>
+          <div class="sub">--> veToken 锁仓</div>
+        </div>
+        <div class="flow-node" style="border-color:var(--accent5)" onclick="highlightChoice(this,'折扣买入')">
+          <div class="label">折扣购买代币</div>
+          <div class="sub">--> Bond (POL)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="text-align:center;background:linear-gradient(135deg,rgba(59,130,246,.08),rgba(139,92,246,.08))">
+    <div style="font-size:18px;font-weight:700;margin-bottom:8px">核心要义</div>
+    <p style="color:var(--text2);max-width:600px;margin:0 auto;font-size:14px">流动性是 DeFi 的血液。不同的奖励机制本质上都是在解决同一个问题：<strong style="color:var(--text)">如何以可持续的方式吸引和留住资金</strong>。从短期的流动性挖矿到长期的 POL，行业正在从"租赁流动性"向"拥有流动性"演进。</p>
+  </div>
+</div>
+
+</div>
+
+<div style="text-align:center;padding:30px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px">
+  Liquidity & Rewards Technical Explainer | Built for learning purposes
+</div>
+
+<script>
+// Scroll progress
+window.addEventListener('scroll',()=>{
+  const h=document.documentElement;
+  const pct=h.scrollTop/(h.scrollHeight-h.clientHeight)*100;
+  document.getElementById('progressBar').style.width=pct+'%';
+  // Nav active
+  const secs=['hero','s1','s2','s3','s4','s5','s6'];
+  const btns=document.querySelectorAll('.nav-btn');
+  secs.forEach((id,i)=>{
+    const el=document.getElementById(id);
+    if(el&&el.getBoundingClientRect().top<200){
+      btns.forEach(b=>b.classList.remove('active'));
+      btns[i]&&btns[i].classList.add('active');
+    }
+  });
+});
+
+// Scroll to section
+function scrollTo_(id){document.getElementById(id).scrollIntoView({behavior:'smooth'})}
+
+// Intersection observer for anim
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')});
+},{threshold:.15});
+document.querySelectorAll('.anim-in').forEach(el=>obs.observe(el));
+
+// Toggle flow detail
+function toggleFlowDetail(node){
+  const id=node.dataset.detail;
+  if(!id)return;
+  document.querySelectorAll('.flow-node').forEach(n=>n.classList.remove('active'));
+  node.classList.add('active');
+  const panel=document.getElementById(id);
+  const parent=node.closest('.card');
+  parent.querySelectorAll('.detail-panel').forEach(p=>p.classList.remove('show'));
+  panel.classList.toggle('show');
+}
+
+// Toggle method card
+function toggleMethod(card,idx){
+  const wasExpanded=card.classList.contains('expanded');
+  document.querySelectorAll('.method-card').forEach(c=>c.classList.remove('expanded'));
+  if(!wasExpanded)card.classList.add('expanded');
+}
+
+// Pool simulator
+const baseETH=10,baseUSDC=20000,baseK=baseETH*baseUSDC;
+function updatePool(){
+  const v=+document.getElementById('tradeSlider').value;
+  const dUSDC=v*20;
+  let newUSDC=baseUSDC+dUSDC;
+  if(newUSDC<1000)newUSDC=1000;
+  let newETH=baseK/newUSDC;
+  const price=newUSDC/newETH;
+  document.getElementById('poolETH').textContent=newETH.toFixed(2);
+  document.getElementById('poolUSDC').textContent=Math.round(newUSDC);
+  document.getElementById('poolPrice').textContent='$'+Math.round(price);
+  document.getElementById('poolK').textContent=Math.round(newETH*newUSDC);
+  // Bars
+  const maxH=90;
+  document.getElementById('barETH').style.height=(newETH/20*maxH)+'px';
+  document.getElementById('barUSDC').style.height=(newUSDC/40000*maxH)+'px';
+}
+
+// Simulator
+function simulate(){
+  const amt=+document.getElementById('simAmount').value;
+  const days=+document.getElementById('simDays').value;
+  const apy=+document.getElementById('simAPY').value;
+  const strat=document.getElementById('simStrategy').value;
+  
+  const dailyRate=apy/100/365;
+  let total=amt;
+  const points=[];
+  for(let d=0;d<=days;d++){
+    total=total*(1+dailyRate);
+    if(d%(Math.max(1,Math.floor(days/60)))===0||d===days)points.push({d,v:total});
+  }
+  
+  const profit=total-amt;
+  const daily=profit/days;
+  
+  let il='N/A';let note='';
+  if(strat==='lp'){
+    il='-'+(amt*0.057).toFixed(0)+' USD (假设50%价格变动)';
+    note='流动性挖矿的高APY通常在前期较高，随着更多资金涌入会迅速递减。无常损失是额外的隐形成本。实际收益 = 挖矿奖励 + 手续费 - 无常损失。建议关注代币的真实需求和解锁计划。';
+  }else if(strat==='stake'){
+    il='无';
+    note='单币质押无无常损失，但需注意锁仓期限制和协议安全性。收益来源于协议收入分配时更可持续，来源于代币增发时需警惕通胀。';
+  }else if(strat==='ve'){
+    il='无（但锁仓期间无法卖出）';
+    note='veToken 的实际收益取决于锁仓时长和 boost 倍数。最大锁仓（通常4年）可获得最高 2.5x 的收益加速。还可通过投票引导奖励排放获得额外贿赂收入。';
+  }else{
+    il='N/A（协议承担）';
+    note='Bond 的收益来自折扣购买代币。折扣率通常在 5-15% 之间，需等待归属期（5-7天）。注意代币在归属期间的价格波动风险。';
+  }
+  
+  document.getElementById('resTotal').textContent='$'+Math.round(total).toLocaleString();
+  document.getElementById('resProfit').textContent='$'+Math.round(profit).toLocaleString();
+  document.getElementById('resDaily').textContent='$'+daily.toFixed(2);
+  document.getElementById('resIL').textContent=il;
+  document.getElementById('resNote').textContent=note;
+  document.getElementById('simResult').classList.add('show');
+  
+  // Draw chart
+  drawChart(points,amt);
+}
+
+function drawChart(points,base){
+  const c=document.getElementById('chartCanvas');
+  const ctx=c.getContext('2d');
+  c.width=c.offsetWidth*2;c.height=400;
+  ctx.scale(2,2);
+  const W=c.offsetWidth,H=200;
+  ctx.clearRect(0,0,W,H);
+  
+  const maxV=Math.max(...points.map(p=>p.v));
+  const minV=base*0.95;
+  
+  // Grid
+  ctx.strokeStyle='#1e293b';ctx.lineWidth=0.5;
+  for(let i=0;i<5;i++){
+    const y=H*0.1+i*(H*0.8/4);
+    ctx.beginPath();ctx.moveTo(40,y);ctx.lineTo(W-10,y);ctx.stroke();
+    ctx.fillStyle='#64748b';ctx.font='10px sans-serif';
+    const val=maxV-(maxV-minV)*i/4;
+    ctx.fillText('$'+Math.round(val).toLocaleString(),0,y+4);
+  }
+  
+  // Line
+  ctx.beginPath();
+  ctx.strokeStyle='#3b82f6';ctx.lineWidth=2;
+  points.forEach((p,i)=>{
+    const x=40+(W-50)*i/(points.length-1);
+    const y=H*0.1+(1-(p.v-minV)/(maxV-minV))*(H*0.8);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  
+  // Fill
+  const last=points[points.length-1];
+  const lx=40+(W-50);
+  const ly=H*0.1+(1-(last.v-minV)/(maxV-minV))*(H*0.8);
+  ctx.lineTo(lx,H*0.9);ctx.lineTo(40,H*0.9);ctx.closePath();
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(59,130,246,0.15)');grad.addColorStop(1,'rgba(59,130,246,0)');
+  ctx.fillStyle=grad;ctx.fill();
+  
+  // Base line
+  ctx.beginPath();ctx.strokeStyle='#f59e0b';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+  const baseY=H*0.1+(1-(base-minV)/(maxV-minV))*(H*0.8);
+  ctx.moveTo(40,baseY);ctx.lineTo(W-10,baseY);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#f59e0b';ctx.font='10px sans-serif';
+  ctx.fillText('本金 $'+base.toLocaleString(),W-100,baseY-6);
+}
+
+// Highlight choice
+function highlightChoice(node,label){
+  document.querySelectorAll('.flow-node').forEach(n=>n.style.background='');
+  node.style.background='rgba(59,130,246,0.15)';
+}
+
+// Init pool
+updatePool();
+
+// Animate bars on load
+setTimeout(()=>{
+  document.querySelectorAll('.bar-fill').forEach(b=>{
+    const w=b.style.width;b.style.width='0';
+    setTimeout(()=>b.style.width=w,100);
+  });
+},500);
+</script>
+</body>
+</html>
